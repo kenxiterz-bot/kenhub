@@ -1,0 +1,373 @@
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local VirtualUser = game:GetService("VirtualUser")
+
+-- Notifikasi function
+local function Notif(text)
+    game.StarterGui:SetCore("SendNotification", {
+        Title = "Ken Script",
+        Text = text,
+        Icon = "rbxassetid://123767073052336",
+        Duration = 3
+    })
+end
+
+-- Cek apakah game Fish It
+if game.PlaceId ~= 121864768012064 then
+    Notif("Game bukan Fish It!")
+    return
+end
+
+Notif("Ken Script Loaded!")
+
+-- Load Library
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xHeptc/Kavo-UI-Library/main/source.lua"))()
+local Window = Library.CreateLib("Ken Script - Fish It", "DarkTheme")
+
+-- Variables
+local player = Players.LocalPlayer
+local autoFishEnabled = false
+local autoSellEnabled = false
+local autoRebirthEnabled = false
+local autoUpgradeEnabled = false
+local selectedRod = "Basic Rod"
+local fishingSpeed = 1
+
+-- Main Tab
+local MainTab = Window:NewTab("Main")
+local FishingSection = MainTab:NewSection("Auto Fishing")
+local SellingSection = MainTab:NewSection("Auto Selling")
+local RebirthSection = MainTab:NewSection("Auto Rebirth")
+
+-- Player Tab
+local PlayerTab = Window:NewTab("Player")
+local PlayerSection = PlayerTab:NewSection("Player Mods")
+local TeleportSection = PlayerTab:NewSection("Teleport")
+
+-- Settings Tab
+local SettingsTab = Window:NewTab("Settings")
+local SettingsSection = SettingsTab:NewSection("Script Settings")
+
+-- Rod Selection
+local rods = {"Basic Rod", "Advanced Rod", "Pro Rod", "Master Rod", "Legendary Rod"}
+FishingSection:NewDropdown("Select Rod", "Choose fishing rod", rods, function(selected)
+    selectedRod = selected
+    Notif("Selected: " .. selectedRod)
+end)
+
+-- Fishing Speed
+FishingSection:NewSlider("Fishing Speed", "Speed multiplier", 10, 1, function(value)
+    fishingSpeed = value
+    Notif("Fishing Speed: " .. value .. "x")
+end)
+
+-- Auto Fish
+FishingSection:NewToggle("Auto Fish", "Automatically catch fish", function(state)
+    autoFishEnabled = state
+    if state then
+        Notif("Auto Fish: ON")
+        spawn(function()
+            while autoFishEnabled and task.wait(1/fishingSpeed) do
+                pcall(function()
+                    -- Cari fishing spot
+                    local fishingSpots = Workspace:FindFirstChild("FishingSpots") or Workspace:FindFirstChild("FishingSpot") or Workspace:GetChildren()
+                    for _, spot in pairs(fishingSpots) do
+                        if spot:IsA("Part") and (spot.Name:find("Fishing") or spot.Name:find("Spot")) and player.Character then
+                            -- Teleport ke spot
+                            player.Character.HumanoidRootPart.CFrame = spot.CFrame * CFrame.new(0, 3, 0)
+                            
+                            -- Cast fishing
+                            local args = {
+                                [1] = selectedRod,
+                                [2] = spot.Position
+                            }
+                            
+                            -- Coba berbagai remote event
+                            local remotes = {
+                                "FishingEvent",
+                                "FishEvent",
+                                "CastRod",
+                                "StartFishing",
+                                "RemoteEvent"
+                            }
+                            
+                            for _, remoteName in pairs(remotes) do
+                                local remote = ReplicatedStorage:FindFirstChild(remoteName)
+                                if not remote then
+                                    remote = Workspace:FindFirstChild(remoteName)
+                                end
+                                
+                                if remote and remote:IsA("RemoteEvent") then
+                                    remote:FireServer(unpack(args))
+                                    break
+                                elseif remote and remote:IsA("RemoteFunction") then
+                                    remote:InvokeServer(unpack(args))
+                                    break
+                                end
+                            end
+                            
+                            task.wait(0.5)
+                            
+                            -- Reel in
+                            for _, remoteName in pairs(remotes) do
+                                local remote = ReplicatedStorage:FindFirstChild("Reel"..remoteName)
+                                if not remote then
+                                    remote = ReplicatedStorage:FindFirstChild("ReelEvent")
+                                end
+                                
+                                if remote and remote:IsA("RemoteEvent") then
+                                    remote:FireServer()
+                                    break
+                                end
+                            end
+                            
+                            break
+                        end
+                    end
+                end)
+            end
+        end)
+    else
+        Notif("Auto Fish: OFF")
+    end
+end)
+
+-- Auto Sell
+SellingSection:NewToggle("Auto Sell", "Automatically sell fish", function(state)
+    autoSellEnabled = state
+    if state then
+        Notif("Auto Sell: ON")
+        spawn(function()
+            while autoSellEnabled and task.wait(2) do
+                pcall(function()
+                    -- Cari NPC atau selling spot
+                    local sellNPC = Workspace:FindFirstChild("SellNPC") or Workspace:FindFirstChild("Merchant") or Workspace:FindFirstChild("Sell")
+                    
+                    if sellNPC and player.Character then
+                        -- Teleport ke NPC
+                        player.Character.HumanoidRootPart.CFrame = sellNPC:FindFirstChild("HumanoidRootPart") and sellNPC.HumanoidRootPart.CFrame * CFrame.new(0, 0, 5) or sellNPC.CFrame
+                        
+                        task.wait(0.5)
+                        
+                        -- Sell fish
+                        local sellRemotes = {
+                            "SellFish",
+                            "SellAllFish",
+                            "SellEvent",
+                            "Sell"
+                        }
+                        
+                        for _, remoteName in pairs(sellRemotes) do
+                            local remote = ReplicatedStorage:FindFirstChild(remoteName)
+                            if not remote then
+                                remote = Workspace:FindFirstChild(remoteName)
+                            end
+                            
+                            if remote and remote:IsA("RemoteEvent") then
+                                remote:FireServer()
+                                break
+                            elseif remote and remote:IsA("RemoteFunction") then
+                                remote:InvokeServer()
+                                break
+                            end
+                        end
+                    end
+                end)
+            end
+        end)
+    else
+        Notif("Auto Sell: OFF")
+    end
+end)
+
+-- Auto Rebirth
+RebirthSection:NewToggle("Auto Rebirth", "Automatically rebirth when possible", function(state)
+    autoRebirthEnabled = state
+    if state then
+        Notif("Auto Rebirth: ON")
+        spawn(function()
+            while autoRebirthEnabled and task.wait(5) do
+                pcall(function()
+                    local rebirthRemotes = {
+                        "Rebirth",
+                        "RebirthEvent",
+                        "Prestige"
+                    }
+                    
+                    for _, remoteName in pairs(rebirthRemotes) do
+                        local remote = ReplicatedStorage:FindFirstChild(remoteName)
+                        if remote and remote:IsA("RemoteEvent") then
+                            remote:FireServer()
+                            Notif("Attempted Rebirth")
+                            break
+                        elseif remote and remote:IsA("RemoteFunction") then
+                            remote:InvokeServer()
+                            Notif("Attempted Rebirth")
+                            break
+                        end
+                    end
+                end)
+            end
+        end)
+    else
+        Notif("Auto Rebirth: OFF")
+    end
+end)
+
+-- Auto Upgrade
+RebirthSection:NewToggle("Auto Upgrade Rod", "Automatically upgrade fishing rod", function(state)
+    autoUpgradeEnabled = state
+    if state then
+        Notif("Auto Upgrade: ON")
+        spawn(function()
+            while autoUpgradeEnabled and task.wait(3) do
+                pcall(function()
+                    local upgradeRemotes = {
+                        "UpgradeRod",
+                        "Upgrade",
+                        "BuyUpgrade"
+                    }
+                    
+                    for _, remoteName in pairs(upgradeRemotes) do
+                        local remote = ReplicatedStorage:FindFirstChild(remoteName)
+                        if remote and remote:IsA("RemoteEvent") then
+                            remote:FireServer(selectedRod)
+                            break
+                        elseif remote and remote:IsA("RemoteFunction") then
+                            remote:InvokeServer(selectedRod)
+                            break
+                        end
+                    end
+                end)
+            end
+        end)
+    else
+        Notif("Auto Upgrade: OFF")
+    end
+end)
+
+-- Player Modifications
+PlayerSection:NewSlider("Walk Speed", "Increase walk speed", 500, 16, function(value)
+    if player.Character and player.Character:FindFirstChild("Humanoid") then
+        player.Character.Humanoid.WalkSpeed = value
+    end
+end)
+
+PlayerSection:NewSlider("Jump Power", "Increase jump power", 500, 50, function(value)
+    if player.Character and player.Character:FindFirstChild("Humanoid") then
+        player.Character.Humanoid.JumpPower = value
+    end
+end)
+
+PlayerSection:NewToggle("Infinite Jump", "Jump infinitely", function(state)
+    if state then
+        game:GetService("UserInputService").JumpRequest:Connect(function()
+            if player.Character and player.Character:FindFirstChild("Humanoid") then
+                player.Character.Humanoid:ChangeState("Jumping")
+            end
+        end)
+        Notif("Infinite Jump: ON")
+    else
+        Notif("Infinite Jump: OFF")
+    end
+end)
+
+PlayerSection:NewToggle("Noclip", "Walk through walls", function(state)
+    if state then
+        Notif("Noclip: ON")
+        spawn(function()
+            while task.wait() do
+                pcall(function()
+                    if player.Character then
+                        for _, part in pairs(player.Character:GetDescendants()) do
+                            if part:IsA("BasePart") then
+                                part.CanCollide = false
+                            end
+                        end
+                    end
+                end)
+            end
+        end)
+    else
+        Notif("Noclip: OFF")
+    end
+end)
+
+-- Teleport Locations
+TeleportSection:NewButton("Teleport to Fishing Spot", "Go to fishing area", function()
+    pcall(function()
+        local fishingSpot = Workspace:FindFirstChild("FishingSpot") or Workspace:FindFirstChild("FishingArea")
+        if fishingSpot and player.Character then
+            player.Character.HumanoidRootPart.CFrame = fishingSpot.CFrame
+            Notif("Teleported to Fishing Spot")
+        end
+    end)
+end)
+
+TeleportSection:NewButton("Teleport to Sell NPC", "Go to selling area", function()
+    pcall(function()
+        local sellNPC = Workspace:FindFirstChild("SellNPC") or Workspace:FindFirstChild("Merchant")
+        if sellNPC and player.Character then
+            local targetCFrame = sellNPC:FindFirstChild("HumanoidRootPart") and sellNPC.HumanoidRootPart.CFrame or sellNPC.CFrame
+            player.Character.HumanoidRootPart.CFrame = targetCFrame * CFrame.new(0, 0, 5)
+            Notif("Teleported to Sell NPC")
+        end
+    end)
+end)
+
+TeleportSection:NewButton("Teleport to Shop", "Go to rod shop", function()
+    pcall(function()
+        local shop = Workspace:FindFirstChild("Shop") or Workspace:FindFirstChild("RodShop")
+        if shop and player.Character then
+            player.Character.HumanoidRootPart.CFrame = shop.CFrame
+            Notif("Teleported to Shop")
+        end
+    end)
+end)
+
+-- Script Settings
+SettingsSection:NewButton("Destroy GUI", "Remove the interface", function()
+    Window:DestroyLib()
+    Notif("GUI Destroyed")
+end)
+
+SettingsSection:NewKeybind("Toggle GUI", "Show/Hide GUI", Enum.KeyCode.RightShift, function()
+    Library:ToggleUI()
+end)
+
+SettingsSection:NewButton("Anti-AFK", "Prevent AFK kick", function()
+    player.Idled:Connect(function()
+        VirtualUser:Button2Down(Vector2.new(0,0), Workspace.CurrentCamera.CFrame)
+        task.wait(1)
+        VirtualUser:Button2Up(Vector2.new(0,0), Workspace.CurrentCamera.CFrame)
+    end)
+    Notif("Anti-AFK Enabled")
+end)
+
+-- Credits
+local CreditsTab = Window:NewTab("Credits")
+local CreditsSection = CreditsTab:NewSection("Script Information")
+CreditsSection:NewLabel("Ken Script - Fish It")
+CreditsSection:NewLabel("Made for Delta Executor")
+CreditsSection:NewLabel("YouTube: @ken")
+CreditsSection:NewLabel("Discord: N/A")
+CreditsSection:NewButton("Copy Discord (Jika ada)", "Copy discord link", function()
+    setclipboard("https://discord.gg/")
+    Notif("Discord copied!")
+end)
+
+-- Auto execute Anti-AFK
+spawn(function()
+    task.wait(3)
+    player.Idled:Connect(function()
+        VirtualUser:Button2Down(Vector2.new(0,0), Workspace.CurrentCamera.CFrame)
+        task.wait(1)
+        VirtualUser:Button2Up(Vector2.new(0,0), Workspace.CurrentCamera.CFrame)
+    end)
+end)
+
+-- Final Message
+task.wait(1)
+Notif("Press RightShift to toggle menu")
+Notif("Script by Ken - Enjoy!")
